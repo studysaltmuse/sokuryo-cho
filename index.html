@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#21312e">
+<title>測量帖 — 三角測量で標を探す</title>
+<meta name="description" content="二つの測点から測った方位角だけを手がかりに、地図の上の隠れた標の位置を当てる三角測量パズル。8つの標、今日の測量、位と自己ベストつき。">
+<style>
+:root{
+  --paper:#f3ecd9; --paper2:#e9dfc6; --ink:#21312e; --muted:#5c6a5f;
+  --teal:#14665a; --teal-dark:#0d4a41; --verm:#c73e2c; --brass:#8a6420;
+  --line:#c9bc97; --card:#fbf7ea; --radius:14px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;line-height:1.6}
+h1,h2,.serif{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif}
+a{color:var(--teal-dark)}
+:focus-visible{outline:3px solid var(--verm);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 64px}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between;
+  border-bottom:3px double var(--ink);padding-bottom:12px}
+h1{font-size:clamp(28px,5vw,42px);margin:0;letter-spacing:.08em}
+h1 .en{display:block;font-size:12px;letter-spacing:.34em;color:var(--muted);font-family:inherit}
+.lede{max-width:62ch;margin:10px 0 0;color:#3d4a42}
+.rank{font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:10px 14px;min-height:48px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rank b{font-size:18px}
+.rank .num{font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;margin-top:18px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.mapcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:0 1px 2px rgba(33,49,46,.12),0 10px 28px rgba(33,49,46,.10);padding:12px}
+.maphead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;margin:2px 4px 10px}
+.maphead h2{margin:0;font-size:22px}
+.maphead .sub{color:var(--muted);font-size:13px}
+canvas#map{display:block;width:100%;height:auto;border:1px solid var(--ink);border-radius:6px;
+  background:#efe6cc;touch-action:none;cursor:crosshair}
+.hintline{font-size:13px;color:var(--muted);margin:10px 4px 2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;
+  box-shadow:0 1px 2px rgba(33,49,46,.10),0 8px 22px rgba(33,49,46,.08)}
+.panel h2{margin:0 0 8px;font-size:18px;border-bottom:1px solid var(--line);padding-bottom:6px}
+table.bear{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.bear th,table.bear td{padding:7px 4px;border-bottom:1px dotted var(--line);text-align:right}
+table.bear th:first-child,table.bear td:first-child{text-align:left}
+table.bear th{color:var(--muted);font-weight:600;font-size:12px}
+.diff-ok{color:var(--teal-dark);font-weight:700}
+.result{min-height:52px;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--paper2);
+  font-size:15px}
+.result:empty{display:none}
+.result .stars{color:var(--brass);font-size:20px;letter-spacing:.15em}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid var(--teal-dark);
+  background:var(--card);color:var(--teal-dark);font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#eef3e4}
+button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+button.primary:hover{background:var(--teal-dark)}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button.danger{border-color:var(--verm);color:var(--verm)}
+.levels{margin-top:18px}
+.levels h2{font-size:18px;margin:0 0 10px}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lv{text-align:left;display:block;width:100%;padding:12px 14px}
+.lv .nm{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:16px;display:block}
+.lv .meta{font-size:12px;color:var(--muted);font-weight:400;display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.lv[aria-current="true"]{background:var(--teal);color:#fff}
+.lv[aria-current="true"] .meta{color:#d7e8dd}
+.lv.locked{opacity:.55}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted);
+  display:flex;flex-wrap:wrap;gap:16px}
+footer a{display:inline-flex;align-items:center;min-height:48px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>測量帖<span class="en">SOKURYO-CHO — TRIANGULATION</span></h1>
+    <p class="lede">隠れた標（しるべ）は、地図のどこかにある。手がかりは、測点から測った方位角だけ。
+    針を動かして、二つの方位が交わる一点を探してください。誤差60m以内で測量完了、12m以内なら星3つです。</p>
+  </div>
+  <div class="rank" id="rankBox" aria-live="polite"></div>
+</header>
+
+<div class="layout">
+  <section class="mapcard" aria-label="測量地図">
+    <div class="maphead">
+      <h2 id="lvName">—</h2>
+      <span class="sub" id="lvSub"></span>
+    </div>
+    <canvas id="map" width="800" height="600" tabindex="0" role="application"
+      aria-label="測量地図。矢印キーで針を動かし、Enterで測量を確定します。Shift併用で大きく動きます。"></canvas>
+    <p class="hintline">地図を押す・引く、または矢印キーで針を動かす（Shiftで10mずつ）。方位角は北を0°として時計回り。
+    手がかり線を引くと星は最大2つになります。</p>
+  </section>
+
+  <aside class="panel" aria-label="野帳">
+    <h2>野帳（やちょう）</h2>
+    <table class="bear">
+      <thead><tr><th>測点</th><th>測った方位</th><th>針の方位</th><th>差</th></tr></thead>
+      <tbody id="bearBody"></tbody>
+    </table>
+    <div class="result" id="result" aria-live="polite"></div>
+    <div class="btnrow">
+      <button type="button" class="primary" id="submitBtn">この位置で確定</button>
+      <button type="button" id="hintBtn">手がかり線を引く</button>
+      <button type="button" id="nextBtn" hidden>次の標へ</button>
+    </div>
+    <div class="btnrow">
+      <button type="button" id="dailyBtn">今日の測量</button>
+      <button type="button" id="copyBtn">記録をコピー</button>
+      <button type="button" class="danger" id="resetBtn">記録を消す</button>
+    </div>
+    <p class="hintline" id="dailyInfo"></p>
+  </aside>
+</div>
+
+<section class="levels" aria-label="標の一覧">
+  <h2>標の一覧</h2>
+  <div class="lvgrid" id="lvGrid"></div>
+</section>
+
+<footer>
+  <a href="https://studysaltmuse.github.io/">← Museの工房へ戻る</a>
+  <span>三角測量は、距離を測らずに角度だけで位置を決める古典的な測量法です。</span>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ===== データ: 座標はメートル。x=東, y=北。地図は800×600m ===== */
+const W=800,H=600;
+const LEVELS=[
+ {id:"ichi",name:"一の標・川辺の石",note:"まずは二点から",
+  stations:[{n:"A・西の丘",x:110,y:140},{n:"B・東の堤",x:690,y:120}],target:{x:430,y:390}},
+ {id:"ni",name:"二の標・松の根元",note:"方位が浅く交わる",
+  stations:[{n:"A・南の橋",x:180,y:90},{n:"B・北東の岩",x:700,y:470}],target:{x:330,y:300}},
+ {id:"san",name:"三の標・古井戸",note:"三点目が加わる",
+  stations:[{n:"A・西の門",x:90,y:300},{n:"B・南の蔵",x:420,y:80},{n:"C・東の塔",x:720,y:330}],target:{x:520,y:430}},
+ {id:"yon",name:"四の標・祠の裏",note:"測点が遠い",
+  stations:[{n:"A・北西の峰",x:80,y:520},{n:"B・南東の港",x:730,y:70}],target:{x:250,y:210}},
+ {id:"go",name:"五の標・三角点",note:"三点で確かめる",
+  stations:[{n:"A・西の畑",x:120,y:110},{n:"B・北の林",x:400,y:540},{n:"C・東の駅",x:710,y:180}],target:{x:470,y:260}},
+ {id:"roku",name:"六の標・霧の岬",note:"交わりが鋭い",
+  stations:[{n:"A・南西の灯台",x:70,y:80},{n:"B・南の桟橋",x:430,y:60}],target:{x:610,y:470}},
+ {id:"nana",name:"七の標・城跡の礎",note:"三点とも遠い",
+  stations:[{n:"A・西の山道",x:60,y:430},{n:"B・南の関所",x:300,y:50},{n:"C・東の牧場",x:750,y:450}],target:{x:410,y:340}},
+ {id:"hachi",name:"八の標・天文台跡",note:"最後の標",
+  stations:[{n:"A・北西の観測所",x:100,y:540},{n:"B・南西の港町",x:140,y:60},{n:"C・東の給水塔",x:720,y:300}],target:{x:560,y:470}},
+];
+const RANKS=[[0,"見習い測量士"],[3,"測量助手"],[7,"測量士"],[12,"上級測量士"],[17,"測量技師"],[22,"測量帖の主"]];
+const KEY="sokuryo-cho-v1";
+
+/* ===== 純粋ロジック（検証対象） ===== */
+function bearing(from,to){ // 北=0°,時計回り
+  const d=Math.atan2(to.x-from.x,to.y-from.y)*180/Math.PI;
+  return ((d%360)+360)%360;
+}
+function bearingDiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d;}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function starsFor(err,hintUsed){
+  let s=err<=12?3:err<=30?2:err<=60?1:0;
+  if(hintUsed&&s>2)s=2;
+  return s;
+}
+function rankFor(stars){let r=RANKS[0][1];for(const[t,n]of RANKS)if(stars>=t)r=n;return r;}
+function dateKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function seedFrom(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function dailyLevel(key){
+  const rnd=mulberry(seedFrom("sokuryo:"+key));
+  return {id:"daily",name:"今日の標",note:key,
+    stations:[{n:"A・西の丘",x:100,y:120},{n:"B・東の堤",x:700,y:140},{n:"C・北の林",x:400,y:540}],
+    target:{x:150+Math.floor(rnd()*500),y:170+Math.floor(rnd()*300)}};
+}
+function sanitize(raw){
+  const out={cleared:{},daily:{last:"",streak:0,best:null}};
+  if(!raw||typeof raw!=="object")return out;
+  if(raw.cleared&&typeof raw.cleared==="object"){
+    for(const lv of LEVELS){
+      const c=raw.cleared[lv.id];
+      if(c&&typeof c==="object"&&Number.isFinite(c.best)&&c.best>=0&&c.best<=2000
+         &&Number.isInteger(c.stars)&&c.stars>=0&&c.stars<=3)
+        out.cleared[lv.id]={best:Math.round(c.best*10)/10,stars:c.stars};
+    }
+  }
+  const d=raw.daily;
+  if(d&&typeof d==="object"){
+    if(typeof d.last==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.last))out.daily.last=d.last;
+    if(Number.isInteger(d.streak)&&d.streak>=0&&d.streak<=10000)out.daily.streak=d.streak;
+    if(Number.isFinite(d.best)&&d.best>=0&&d.best<=2000)out.daily.best=Math.round(d.best*10)/10;
+  }
+  return out;
+}
+function nextStreak(daily,todayKey,yesterdayKey){
+  if(daily.last===todayKey)return daily.streak;
+  return daily.last===yesterdayKey?daily.streak+1:1;
+}
+
+/* ===== 状態 ===== */
+let state=sanitize(null);
+try{state=sanitize(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){/*壊れた保存は捨てる*/}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(state));return true;}
+  catch(e){return false;}
+}
+let current=LEVELS[0], pin={x:400,y:300}, hintUsed=false, revealed=false, attempts=0;
+const $=id=>document.getElementById(id);
+const canvas=$("map"),ctx=canvas.getContext("2d");
+
+function unlocked(idx){return idx===0||!!state.cleared[LEVELS[idx-1].id];}
+function totalStars(){return LEVELS.reduce((s,lv)=>s+(state.cleared[lv.id]?.stars||0),0);}
+
+function startLevel(lv){
+  current=lv;pin={x:400,y:300};hintUsed=false;revealed=false;attempts=0;
+  $("result").textContent="";$("nextBtn").hidden=true;
+  $("submitBtn").disabled=false;$("hintBtn").disabled=false;
+  $("hintBtn").textContent="手がかり線を引く";
+  render();
+}
+function render(){
+  $("lvName").textContent=current.name;
+  $("lvSub").textContent=current.note+" ／ 測点"+current.stations.length+"か所";
+  const stars=totalStars(),cleared=Object.keys(state.cleared).length;
+  $("rankBox").innerHTML="位 <b>"+rankFor(stars)+"</b><span class='num'>星 "+stars+" / 24</span>"+
+    "<span class='num'>測量済み "+cleared+" / 8</span>"+
+    (state.daily.streak? "<span class='num'>今日の測量 連続"+state.daily.streak+"日</span>":"");
+  // 野帳
+  $("bearBody").innerHTML=current.stations.map(st=>{
+    const tb=bearing(st,current.target),pb=bearing(st,pin),df=bearingDiff(tb,pb);
+    return "<tr><td>"+st.n+"</td><td>"+tb.toFixed(1)+"°</td><td>"+pb.toFixed(1)+"°</td>"+
+      "<td class='"+(df<=0.5?"diff-ok":"")+"'>"+df.toFixed(1)+"°</td></tr>";
+  }).join("");
+  // 一覧
+  $("lvGrid").innerHTML=LEVELS.map((lv,i)=>{
+    const c=state.cleared[lv.id],open=unlocked(i);
+    const meta=!open?"前の標を測量すると開きます":
+      c?("★".repeat(c.stars)+"☆".repeat(3-c.stars)+" 最良誤差 "+c.best.toFixed(1)+"m"):"未測量";
+    return "<button type='button' class='lv"+(open?"":" locked")+"' data-i='"+i+"'"+
+      (open?"":" disabled")+(current.id===lv.id?" aria-current='true'":"")+">"+
+      "<span class='nm'>"+lv.name+"</span><span class='meta'>"+meta+"</span></button>";
+  }).join("");
+  document.querySelectorAll(".lv").forEach(b=>b.addEventListener("click",()=>{
+    startLevel(LEVELS[Number(b.dataset.i)]);canvas.focus();
+  }));
+  const today=dateKey(new Date());
+  $("dailyInfo").textContent=state.daily.last===today
+    ?"今日の測量は完了しています（最良誤差 "+(state.daily.best??"—")+"m）。もう一度挑んでも記録は悪くなりません。"
+    :"今日の測量は、日付で決まる1日1題です。誤差60m以内で連続記録が伸びます。";
+  draw();
+}
+function draw(){
+  const sx=x=>x, sy=y=>H-y; // canvasは800x600、1px=1m
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#efe6cc";ctx.fillRect(0,0,W,H);
+  // 等高線（標ごとに決定的）
+  const rnd=mulberry(seedFrom(current.id));
+  ctx.strokeStyle="rgba(146,160,116,.55)";ctx.lineWidth=1.4;
+  for(let i=0;i<7;i++){
+    const cx=90+rnd()*620,cy=70+rnd()*460;
+    for(let r=26;r<130;r+=26){
+      ctx.beginPath();ctx.ellipse(cx,cy,r*1.35,r,0.4,0,Math.PI*2);ctx.stroke();
+    }
+  }
+  // 川
+  ctx.strokeStyle="rgba(70,130,150,.65)";ctx.lineWidth=7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-10,470);
+  ctx.bezierCurveTo(220,400,300,560,520,480);ctx.bezierCurveTo(660,430,720,500,810,440);ctx.stroke();
+  // 方眼 100m
+  ctx.strokeStyle="rgba(33,49,46,.16)";ctx.lineWidth=1;
+  ctx.fillStyle="rgba(33,49,46,.55)";ctx.font="12px sans-serif";
+  for(let x=0;x<=W;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();
+    if(x<W)ctx.fillText(x+"m",x+4,H-6);}
+  for(let y=0;y<=H;y+=100){ctx.beginPath();ctx.moveTo(0,sy(y));ctx.lineTo(W,sy(y));ctx.stroke();}
+  // 手がかり線（真の方位）
+  if(hintUsed){
+    const st=current.stations[0],tb=bearing(st,current.target)*Math.PI/180;
+    ctx.strokeStyle="#8a6420";ctx.lineWidth=2.4;ctx.setLineDash([10,6]);
+    ctx.beginPath();ctx.moveTo(sx(st.x),sy(st.y));
+    ctx.lineTo(sx(st.x+Math.sin(tb)*900),sy(st.y+Math.cos(tb)*900));ctx.stroke();ctx.setLineDash([]);
+  }
+  // 測点から針への線
+  ctx.strokeStyle="rgba(20,102,90,.75)";ctx.lineWidth=1.8;ctx.setLineDash([6,5]);
+  for(const st of current.stations){
+    ctx.beginPath();ctx.moveTo(sx(st.x),sy(st.y));ctx.lineTo(sx(pin.x),sy(pin.y));ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // 測点
+  for(const st of current.stations){
+    ctx.fillStyle="#14665a";ctx.strokeStyle="#0d4a41";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(sx(st.x),sy(st.y)-13);ctx.lineTo(sx(st.x)-11,sy(st.y)+9);
+    ctx.lineTo(sx(st.x)+11,sy(st.y)+9);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#21312e";ctx.font="bold 15px sans-serif";ctx.textAlign="center";
+    ctx.fillText(st.n,sx(st.x),sy(st.y)+30);ctx.textAlign="left";
+  }
+  // 正解の標（確定後）
+  if(revealed){
+    const t=current.target;
+    ctx.strokeStyle="#c73e2c";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(sx(pin.x),sy(pin.y));ctx.lineTo(sx(t.x),sy(t.y));ctx.stroke();
+    ctx.fillStyle="#c73e2c";
+    ctx.beginPath();ctx.arc(sx(t.x),sy(t.y),9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(sx(t.x),sy(t.y),3.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#c73e2c";ctx.font="bold 15px sans-serif";ctx.textAlign="center";
+    ctx.fillText("標はここ",sx(t.x),sy(t.y)-18);ctx.textAlign="left";
+  }
+  // 針
+  ctx.strokeStyle="#c73e2c";ctx.lineWidth=2.6;
+  ctx.beginPath();ctx.arc(sx(pin.x),sy(pin.y),14,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sx(pin.x)-22,sy(pin.y));ctx.lineTo(sx(pin.x)-6,sy(pin.y));
+  ctx.moveTo(sx(pin.x)+6,sy(pin.y));ctx.lineTo(sx(pin.x)+22,sy(pin.y));
+  ctx.moveTo(sx(pin.x),sy(pin.y)-22);ctx.lineTo(sx(pin.x),sy(pin.y)-6);
+  ctx.moveTo(sx(pin.x),sy(pin.y)+6);ctx.lineTo(sx(pin.x),sy(pin.y)+22);ctx.stroke();
+  ctx.fillStyle="#c73e2c";ctx.beginPath();ctx.arc(sx(pin.x),sy(pin.y),3,0,Math.PI*2);ctx.fill();
+  // 北矢印と縮尺
+  ctx.fillStyle="#21312e";ctx.font="bold 16px sans-serif";
+  ctx.fillText("N",W-34,30);
+  ctx.beginPath();ctx.moveTo(W-28,58);ctx.lineTo(W-35,38);ctx.lineTo(W-21,38);ctx.closePath();ctx.fill();
+  ctx.fillRect(16,18,100,5);ctx.fillStyle="#fbf7ea";ctx.fillRect(66,18,50,5);
+  ctx.strokeStyle="#21312e";ctx.lineWidth=1;ctx.strokeRect(16,18,100,5);
+  ctx.fillStyle="#21312e";ctx.font="12px sans-serif";ctx.fillText("0        50       100m",16,40);
+}
+
+/* ===== 操作 ===== */
+function setPinFromEvent(e){
+  const r=canvas.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*W, y=H-(e.clientY-r.top)/r.height*H;
+  pin={x:Math.min(W,Math.max(0,x)),y:Math.min(H,Math.max(0,y))};
+  if(revealed){revealed=false;$("result").textContent="";$("submitBtn").disabled=false;$("nextBtn").hidden=true;}
+  render();
+}
+let dragging=false;
+canvas.addEventListener("pointerdown",e=>{dragging=true;canvas.setPointerCapture(e.pointerId);setPinFromEvent(e);});
+canvas.addEventListener("pointermove",e=>{if(dragging)setPinFromEvent(e);});
+canvas.addEventListener("pointerup",()=>{dragging=false;});
+canvas.addEventListener("keydown",e=>{
+  const step=e.shiftKey?10:2;let used=true;
+  if(e.key==="ArrowLeft")pin.x-=step;
+  else if(e.key==="ArrowRight")pin.x+=step;
+  else if(e.key==="ArrowUp")pin.y+=step;
+  else if(e.key==="ArrowDown")pin.y-=step;
+  else if(e.key==="Enter"){submit();return;}
+  else used=false;
+  if(used){e.preventDefault();
+    pin.x=Math.min(W,Math.max(0,pin.x));pin.y=Math.min(H,Math.max(0,pin.y));
+    if(revealed){revealed=false;$("result").textContent="";$("submitBtn").disabled=false;$("nextBtn").hidden=true;}
+    render();}
+});
+function submit(){
+  attempts++;revealed=true;
+  const err=dist(pin,current.target),stars=starsFor(err,hintUsed);
+  const errTxt=err.toFixed(1)+"m";
+  let msg="";
+  if(current.id==="daily"){
+    const today=dateKey(new Date());
+    const y=new Date();y.setDate(y.getDate()-1);
+    if(stars>0){
+      state.daily.streak=nextStreak(state.daily,today,dateKey(y));
+      state.daily.last=today;
+      if(state.daily.best==null||err<state.daily.best)state.daily.best=Math.round(err*10)/10;
+    }
+    msg=stars>0?"今日の標を測量しました。連続"+state.daily.streak+"日です。"
+               :"誤差60mを超えました。方位の差を小さくして、もう一度どうぞ。";
+  }else{
+    if(stars>0){
+      const prev=state.cleared[current.id];
+      state.cleared[current.id]={
+        best:prev?Math.min(prev.best,Math.round(err*10)/10):Math.round(err*10)/10,
+        stars:Math.max(prev?.stars||0,stars)};
+      const idx=LEVELS.findIndex(l=>l.id===current.id);
+      if(idx>=0&&idx<LEVELS.length-1)$("nextBtn").hidden=false;
+      msg=idx===LEVELS.length-1?"最後の標まで測量し終えました。位は「"+rankFor(totalStars())+"」です。"
+                                 :"測量完了。次の標が開きました。";
+    }else msg="誤差60mを超えました。野帳の「差」が0に近づく場所を探してください。";
+  }
+  const saved=save();
+  $("result").innerHTML="<span class='stars' aria-hidden='true'>"+
+    "★".repeat(stars)+"☆".repeat(3-stars)+"</span> 誤差 <b>"+errTxt+"</b>（"+attempts+"回目）<br>"+msg+
+    (saved?"":"<br>保存に失敗しました。ブラウザの保存容量を確認してください。");
+  $("submitBtn").disabled=true;
+  render();
+  // render()が結果欄を消さないよう再表示は不要（結果は保持される）
+}
+$("submitBtn").addEventListener("click",submit);
+$("hintBtn").addEventListener("click",()=>{
+  hintUsed=true;$("hintBtn").disabled=true;
+  $("hintBtn").textContent="手がかり線を引いた（星は最大2つ）";
+  render();
+});
+$("nextBtn").addEventListener("click",()=>{
+  const idx=LEVELS.findIndex(l=>l.id===current.id);
+  if(idx>=0&&idx<LEVELS.length-1){startLevel(LEVELS[idx+1]);canvas.focus();}
+});
+$("dailyBtn").addEventListener("click",()=>{startLevel(dailyLevel(dateKey(new Date())));canvas.focus();});
+$("copyBtn").addEventListener("click",async()=>{
+  const lines=["測量帖の記録 位:"+rankFor(totalStars())+" 星"+totalStars()+"/24"];
+  for(const lv of LEVELS){const c=state.cleared[lv.id];
+    lines.push(lv.name+": "+(c?"★".repeat(c.stars)+" 最良誤差"+c.best.toFixed(1)+"m":"未測量"));}
+  lines.push("今日の測量 連続"+state.daily.streak+"日");
+  try{await navigator.clipboard.writeText(lines.join("\n"));
+    $("result").textContent="記録をコピーしました。";}
+  catch(e){$("result").textContent="コピーできませんでした。ブラウザの権限を確認してください。";}
+});
+let resetArmed=false;
+$("resetBtn").addEventListener("click",()=>{
+  if(!resetArmed){resetArmed=true;$("resetBtn").textContent="本当に消す（もう一度押す）";
+    setTimeout(()=>{resetArmed=false;$("resetBtn").textContent="記録を消す";},4000);return;}
+  state=sanitize(null);save();resetArmed=false;$("resetBtn").textContent="記録を消す";
+  startLevel(LEVELS[0]);
+});
+startLevel(LEVELS[0]);
+</script>
+<script src="https://studysaltmuse.github.io/rating.js" defer></script>
+</body>
+</html>
